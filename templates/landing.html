@@ -17,7 +17,7 @@
         </p>
         <div class="hero-actions">
             <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
-            <a href="#" class="btn-primary">See how it works</a>
+            <button type="button" class="btn-primary" id="video-open" aria-haspopup="dialog">See how it works</button>
         </div>
     </div>
     <div class="hero-visual">
@@ -94,4 +94,46 @@
     </div>
 </section>
 
+<!-- Replace the video ID in data-src with your own: https://www.youtube.com/embed/VIDEO_ID -->
+<dialog class="video-modal" id="video-modal" aria-label="How Spendly works">
+    <button type="button" class="video-modal-close" id="video-close" aria-label="Close video">&times;</button>
+    <div class="video-modal-frame">
+        <iframe id="video-player"
+                data-src="https://www.youtube.com/embed/aqz-KE-bpKQ?autoplay=1&rel=0"
+                title="How Spendly works"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen></iframe>
+    </div>
+</dialog>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    (function () {
+        var modal = document.getElementById("video-modal");
+        var player = document.getElementById("video-player");
+
+        document.getElementById("video-open").addEventListener("click", function () {
+            player.src = player.dataset.src;
+            modal.showModal();
+        });
+
+        document.getElementById("video-close").addEventListener("click", function () {
+            modal.close();
+        });
+
+        // The dialog has no padding, so a click whose target is the dialog
+        // itself landed on the backdrop.
+        modal.addEventListener("click", function (event) {
+            if (event.target === modal) modal.close();
+        });
+
+        // Fires for the button, the backdrop and Escape. Removing src stops playback.
+        modal.addEventListener("close", function () {
+            player.removeAttribute("src");
+        });
+    })();
+</script>
 {% endblock %}
