@@ -8,3 +8,4 @@ __pycache__/
 .claude/plans/
 prompt.txt
 file.md
+chat_backup
