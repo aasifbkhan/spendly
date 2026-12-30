@@ -73,6 +73,7 @@ a { color: inherit; text-decoration: none; }
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 1rem;
 }
 
 .nav-brand {
@@ -98,6 +99,16 @@ a { color: inherit; text-decoration: none; }
     gap: 1.5rem;
     font-size: 0.9rem;
     font-weight: 500;
+    min-width: 0;
+}
+
+.nav-user {
+    min-width: 0;
+    max-width: 16rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--ink-muted);
 }
 
 .nav-links a { color: var(--ink-muted); transition: color 0.2s; }
@@ -109,6 +120,7 @@ a { color: inherit; text-decoration: none; }
     padding: 0.45rem 1.1rem;
     border-radius: var(--radius-sm);
     transition: background 0.2s !important;
+    white-space: nowrap;
 }
 
 .nav-cta:hover { background: var(--accent) !important; }
@@ -689,6 +701,7 @@ html:has(.video-modal[open]) { overflow: hidden; }
 
 @media (max-width: 600px) {
     .nav-links a:not(.nav-cta) { display: none; }
+    .nav-user { max-width: 9rem; }
     .hero { padding: 3rem 1rem 2rem; }
     .mock-window { padding: 12px; }
     .mock-stats { grid-template-columns: 1fr; }
