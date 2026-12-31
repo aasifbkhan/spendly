@@ -93,7 +93,7 @@ def login():
     session.clear()
     session["user_id"] = user["id"]
     session["user_name"] = user["name"]
-    return redirect(url_for("landing"))
+    return redirect(url_for("profile"))
 
 
 @app.route("/logout")
@@ -102,6 +102,59 @@ def logout():
     session.clear()
     flash("You have been signed out.", "success")
     return redirect(url_for("login"))
+
+
+@app.route("/profile")
+def profile():
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    # Sample data mirroring the seed expenses; a later step queries these.
+    rows = [
+        ("31 Dec 2026", "Weekly groceries", "Food", 940.0),
+        ("26 Dec 2026", "Gift wrapping and card", "Other", 300.0),
+        ("22 Dec 2026", "New shoes", "Shopping", 2199.0),
+        ("18 Dec 2026", "Movie tickets", "Entertainment", 450.0),
+        ("13 Dec 2026", "Pharmacy", "Health", 600.0),
+        ("09 Dec 2026", "Electricity bill", "Bills", 1850.0),
+        ("05 Dec 2026", "Auto rickshaw fare", "Transport", 120.0),
+        ("01 Dec 2026", "Lunch at cafe", "Food", 250.0),
+    ]
+    transactions = [
+        dict(zip(("date", "description", "category", "amount"), row))
+        for row in rows
+    ]
+
+    totals = {}
+    for tx in transactions:
+        category = tx["category"]
+        totals[category] = totals.get(category, 0) + tx["amount"]
+    categories = [
+        {"name": category, "amount": amount}
+        for category, amount in sorted(
+            totals.items(), key=lambda item: item[1], reverse=True
+        )
+    ]
+
+    name = session.get("user_name", "")
+    user = {
+        "name": name,
+        "initials": "".join(w[0] for w in name.split()[:2]).upper() or "?",
+        "email": "demo@spendly.com",
+        "member_since": "December 2026",
+    }
+    stats = {
+        "total_spent": sum(totals.values()),
+        "transaction_count": len(transactions),
+        "top_category": categories[0]["name"],
+    }
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=stats,
+        transactions=transactions,
+        categories=categories,
+    )
 
 
 @app.route("/terms")
@@ -117,11 +170,6 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
-
-@app.route("/profile")
-def profile():
-    return "Profile page — coming in Step 4"
-
 
 @app.route("/expenses/add")
 def add_expense():
