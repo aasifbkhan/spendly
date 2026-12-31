@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Spendly{% endblock %}</title>
+    <link rel="icon" href="data:,">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -20,7 +21,7 @@
             </a>
             <div class="nav-links">
                 {% if session.get('user_id') %}
-                <span class="nav-user">{{ session.get('user_name') }}</span>
+                <a href="{{ url_for('profile') }}" class="nav-user" title="{{ session.get('user_name') }}">{{ session.get('user_name') }}</a>
                 <a href="{{ url_for('logout') }}" class="nav-cta">Sign out</a>
                 {% else %}
                 <a href="{{ url_for('login') }}">Sign in</a>
@@ -46,5 +47,8 @@
 
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
     {% block scripts %}{% endblock %}
+    <!-- Loaded last so a slow CDN cannot delay page scripts. -->
+    <script src="https://unpkg.com/lucide@1.98.0/dist/umd/lucide.min.js"></script>
+    <script>if (window.lucide) { lucide.createIcons(); }</script>
 </body>
 </html>
