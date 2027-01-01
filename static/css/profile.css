@@ -222,3 +222,9 @@
     .profile-stats { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .profile-columns { gap: 1rem; }
 }
+
+/* Empty states */
+.profile-empty {
+    font-size: 0.875rem;
+    color: var(--ink-muted);
+}

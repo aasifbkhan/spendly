@@ -54,6 +54,7 @@
                 <i data-lucide="list" class="profile-icon" aria-hidden="true"></i>
                 <span>Recent transactions</span>
             </h2>
+            {% if transactions %}
             <div class="profile-table-wrap" role="region" aria-label="Recent transactions" tabindex="0">
                 <table class="profile-table">
                     <thead>
@@ -68,7 +69,7 @@
                         {% for tx in transactions %}
                         <tr>
                             <td class="profile-nowrap">{{ tx.date }}</td>
-                            <td>{{ tx.description }}</td>
+                            <td>{{ tx.description or "—" }}</td>
                             <td><span class="profile-badge profile-cat-{{ tx.category|lower }}">{{ tx.category }}</span></td>
                             <td class="profile-amount">₹{{ "{:,.2f}".format(tx.amount) }}</td>
                         </tr>
@@ -76,6 +77,9 @@
                     </tbody>
                 </table>
             </div>
+            {% else %}
+            <p class="profile-empty">No transactions yet.</p>
+            {% endif %}
         </section>
 
         <section class="profile-card">
@@ -83,6 +87,7 @@
                 <i data-lucide="chart-pie" class="profile-icon" aria-hidden="true"></i>
                 <span>Spending by category</span>
             </h2>
+            {% if categories %}
             <ul class="profile-breakdown">
                 {% for category in categories %}
                 <li class="profile-breakdown-row profile-cat-{{ category.name|lower }}">
@@ -93,6 +98,9 @@
                 </li>
                 {% endfor %}
             </ul>
+            {% else %}
+            <p class="profile-empty">No spending to show yet.</p>
+            {% endif %}
         </section>
     </div>
 </div>
