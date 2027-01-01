@@ -1,5 +1,6 @@
 import os
 import re
+from datetime import datetime
 
 from flask import (
     Flask,
@@ -14,8 +15,12 @@ from werkzeug.security import check_password_hash
 
 from database.db import (
     create_user,
+    get_category_totals,
     get_db,
+    get_expense_stats,
+    get_recent_expenses,
     get_user_by_email,
+    get_user_by_id,
     init_db,
     seed_db,
 )
@@ -38,6 +43,66 @@ def validate_registration(name, email, password):
     if len(password) < 8:
         return "Password must be at least 8 characters."
     return None
+
+
+def format_date(value, pattern):
+    """Format a stored ISO date or datetime string for display."""
+    return datetime.fromisoformat(value).strftime(pattern)
+
+
+def build_user_header(user):
+    """Return the account header values for a users row."""
+    initials = "".join(word[0] for word in user["name"].split()[:2]).upper()
+    return {
+        "name": user["name"],
+        "initials": initials or "?",
+        "email": user["email"],
+        "member_since": format_date(user["created_at"], "%B %Y"),
+    }
+
+
+# === SECTION 1: transaction history : BEGIN ===
+def build_transactions(user_id):
+    """Return up to 10 newest expenses as dicts with keys
+    date ("31 Dec 2026"), description (raw, may be None), category, amount.
+    """
+    return [
+        {
+            "date": format_date(row["date"], "%d %b %Y"),
+            "description": row["description"],
+            "category": row["category"],
+            "amount": row["amount"],
+        }
+        for row in get_recent_expenses(user_id)
+    ]
+# === SECTION 1 : END ===
+
+
+# === SECTION 2: summary stats : BEGIN ===
+def build_summary_stats(user_id):
+    """Return a dict with keys total_spent (float), transaction_count (int),
+    top_category (str, "—" when there are no expenses). All-time figures.
+    """
+    stats = get_expense_stats(user_id)
+    totals = get_category_totals(user_id)
+    return {
+        "total_spent": stats["total_spent"],
+        "transaction_count": stats["transaction_count"],
+        "top_category": totals[0]["category"] if totals else "—",
+    }
+# === SECTION 2 : END ===
+
+
+# === SECTION 3: category breakdown : BEGIN ===
+def build_category_breakdown(user_id):
+    """Return a list of dicts with keys name, amount, in the order
+    get_category_totals() gives. Empty list when there are no expenses.
+    """
+    return [
+        {"name": row["category"], "amount": row["amount"]}
+        for row in get_category_totals(user_id)
+    ]
+# === SECTION 3 : END ===
 
 
 # ------------------------------------------------------------------ #
@@ -106,54 +171,21 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    if not session.get("user_id"):
+    user_id = session.get("user_id")
+    if not user_id:
         return redirect(url_for("login"))
 
-    # Sample data mirroring the seed expenses; a later step queries these.
-    rows = [
-        ("31 Dec 2026", "Weekly groceries", "Food", 940.0),
-        ("26 Dec 2026", "Gift wrapping and card", "Other", 300.0),
-        ("22 Dec 2026", "New shoes", "Shopping", 2199.0),
-        ("18 Dec 2026", "Movie tickets", "Entertainment", 450.0),
-        ("13 Dec 2026", "Pharmacy", "Health", 600.0),
-        ("09 Dec 2026", "Electricity bill", "Bills", 1850.0),
-        ("05 Dec 2026", "Auto rickshaw fare", "Transport", 120.0),
-        ("01 Dec 2026", "Lunch at cafe", "Food", 250.0),
-    ]
-    transactions = [
-        dict(zip(("date", "description", "category", "amount"), row))
-        for row in rows
-    ]
+    user = get_user_by_id(user_id)
+    if user is None:
+        session.clear()
+        return redirect(url_for("login"))
 
-    totals = {}
-    for tx in transactions:
-        category = tx["category"]
-        totals[category] = totals.get(category, 0) + tx["amount"]
-    categories = [
-        {"name": category, "amount": amount}
-        for category, amount in sorted(
-            totals.items(), key=lambda item: item[1], reverse=True
-        )
-    ]
-
-    name = session.get("user_name", "")
-    user = {
-        "name": name,
-        "initials": "".join(w[0] for w in name.split()[:2]).upper() or "?",
-        "email": "demo@spendly.com",
-        "member_since": "December 2026",
-    }
-    stats = {
-        "total_spent": sum(totals.values()),
-        "transaction_count": len(transactions),
-        "top_category": categories[0]["name"],
-    }
     return render_template(
         "profile.html",
-        user=user,
-        stats=stats,
-        transactions=transactions,
-        categories=categories,
+        user=build_user_header(user),
+        stats=build_summary_stats(user_id),
+        transactions=build_transactions(user_id),
+        categories=build_category_breakdown(user_id),
     )
 
 
