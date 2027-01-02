@@ -1,6 +1,6 @@
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import (
     Flask,
@@ -45,6 +45,38 @@ def validate_registration(name, email, password):
     return None
 
 
+def parse_date(value):
+    """Return the date for a YYYY-MM-DD string, or None if it is not one."""
+    # fromisoformat alone also accepts forms such as 20260101 and 2026-W01-1.
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def parse_date_filter(raw_from, raw_to):
+    """Return (date_from, date_to, error) for the profile date filter.
+
+    The dates are ISO strings, or None when empty or invalid.
+    """
+    raw_from, raw_to = raw_from.strip(), raw_to.strip()
+    start, end = parse_date(raw_from), parse_date(raw_to)
+
+    error = None
+    if (raw_from and not start) or (raw_to and not end):
+        error = "Please enter valid dates in YYYY-MM-DD format."
+    elif start and end and start > end:
+        error = "The start date must be on or before the end date."
+
+    return (
+        start.isoformat() if start else None,
+        end.isoformat() if end else None,
+        error,
+    )
+
+
 def format_date(value, pattern):
     """Format a stored ISO date or datetime string for display."""
     return datetime.fromisoformat(value).strftime(pattern)
@@ -62,7 +94,7 @@ def build_user_header(user):
 
 
 # === SECTION 1: transaction history : BEGIN ===
-def build_transactions(user_id):
+def build_transactions(user_id, date_from=None, date_to=None):
     """Return up to 10 newest expenses as dicts with keys
     date ("31 Dec 2026"), description (raw, may be None), category, amount.
     """
@@ -73,18 +105,20 @@ def build_transactions(user_id):
             "category": row["category"],
             "amount": row["amount"],
         }
-        for row in get_recent_expenses(user_id)
+        for row in get_recent_expenses(
+            user_id, date_from=date_from, date_to=date_to
+        )
     ]
 # === SECTION 1 : END ===
 
 
 # === SECTION 2: summary stats : BEGIN ===
-def build_summary_stats(user_id):
+def build_summary_stats(user_id, date_from=None, date_to=None):
     """Return a dict with keys total_spent (float), transaction_count (int),
-    top_category (str, "—" when there are no expenses). All-time figures.
+    top_category (str, "—" when there are no expenses).
     """
-    stats = get_expense_stats(user_id)
-    totals = get_category_totals(user_id)
+    stats = get_expense_stats(user_id, date_from=date_from, date_to=date_to)
+    totals = get_category_totals(user_id, date_from=date_from, date_to=date_to)
     return {
         "total_spent": stats["total_spent"],
         "transaction_count": stats["transaction_count"],
@@ -94,13 +128,15 @@ def build_summary_stats(user_id):
 
 
 # === SECTION 3: category breakdown : BEGIN ===
-def build_category_breakdown(user_id):
+def build_category_breakdown(user_id, date_from=None, date_to=None):
     """Return a list of dicts with keys name, amount, in the order
     get_category_totals() gives. Empty list when there are no expenses.
     """
     return [
         {"name": row["category"], "amount": row["amount"]}
-        for row in get_category_totals(user_id)
+        for row in get_category_totals(
+            user_id, date_from=date_from, date_to=date_to
+        )
     ]
 # === SECTION 3 : END ===
 
@@ -180,12 +216,24 @@ def profile():
         session.clear()
         return redirect(url_for("login"))
 
+    date_from, date_to, filter_error = parse_date_filter(
+        request.args.get("from", ""), request.args.get("to", "")
+    )
+    # An invalid filter is dropped whole, so the page shows everything.
+    # date_from and date_to still refill the form so the user can correct them,
+    # which is why they are kept separate from bounds.
+    bounds = (None, None) if filter_error else (date_from, date_to)
+
     return render_template(
         "profile.html",
         user=build_user_header(user),
-        stats=build_summary_stats(user_id),
-        transactions=build_transactions(user_id),
-        categories=build_category_breakdown(user_id),
+        stats=build_summary_stats(user_id, *bounds),
+        transactions=build_transactions(user_id, *bounds),
+        categories=build_category_breakdown(user_id, *bounds),
+        date_from=date_from,
+        date_to=date_to,
+        filter_error=filter_error,
+        filter_active=any(bounds),
     )
 
 
