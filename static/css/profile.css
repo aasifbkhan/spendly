@@ -209,6 +209,37 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Date filter                                                         */
+/* ------------------------------------------------------------------ */
+
+.profile-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+.profile-filter-error {
+    flex-basis: 100%;
+    margin-bottom: 0;
+}
+
+.profile-filter-field {
+    flex: 1 1 10rem;
+    min-width: 0;
+    max-width: 14rem;
+    margin-bottom: 0;
+}
+
+.profile-filter-field .form-input { min-width: 0; }
+
+.profile-filter-actions {
+    display: flex;
+    align-items: stretch;
+    gap: 0.75rem;
+}
+
+/* ------------------------------------------------------------------ */
 /* Responsive                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -221,6 +252,7 @@
     .profile-card { padding: 1rem; }
     .profile-stats { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .profile-columns { gap: 1rem; }
+    .profile-filter-field { flex-basis: 100%; max-width: none; }
 }
 
 /* Empty states */

@@ -1,0 +1,63 @@
+# Step 5: Backend data for the profile page
+
+## Context
+`/profile` shows hardcoded sample data, so every user sees the same email, join date and transactions. Spec `.claude/specs/05-backend-routes-profile-page.md` connects it to the signed-in user's own rows.
+
+**Interpretation:** the spec adds no new routes. Your three "routes" (transaction history, summary stats, category breakdown) are three data sections of the existing `profile()` view. Each gets its own function in `app.py`, so parallel edits cannot collide.
+
+## Phase 0: shared work (main agent, before spawning)
+
+**`database/db.py`**: add four helpers after `get_user_by_email`, following its `get_db()` / `try` / `finally: close` pattern. All SQL is parameterised.
+
+| Helper | Query | Returns |
+|---|---|---|
+| `get_user_by_id(user_id)` | `id, name, email, created_at` by id | row or `None` |
+| `get_expense_stats(user_id)` | `TOTAL(amount) AS total_spent, COUNT(*) AS transaction_count` | one row (`0.0`, `0` when empty) |
+| `get_category_totals(user_id)` | `category, SUM(amount) AS amount ... GROUP BY category ORDER BY amount DESC, category ASC` | rows |
+| `get_recent_expenses(user_id, limit=10)` | `id, date, description, category, amount ... ORDER BY date DESC, id DESC LIMIT ?` | rows |
+
+**`app.py`**
+- Import the four helpers and `datetime`.
+- Add `format_date(iso_value, pattern)` (uses `datetime.fromisoformat`) and `build_user_header(user)` (name, initials, email, `member_since` as `%B %Y`).
+- Add three stub functions, each between `# === SECTION n : BEGIN/END ===` markers, with a docstring fixing its return shape and a unique `# STUB-n` return line:
+  - `build_transactions(user_id)` returns a list of `{date, description, category, amount}`
+  - `build_summary_stats(user_id)` returns `{total_spent, transaction_count, top_category}`
+  - `build_category_breakdown(user_id)` returns a list of `{name, amount}`
+- Rewrite `profile()` to: redirect if signed out; load the user; if missing, `session.clear()` and redirect to login; render with the builders. All sample data is removed.
+
+**`templates/profile.html`**: add empty states for the table and breakdown, and show `{{ tx.description or "—" }}`.
+
+**`static/css/profile.css`**: add `.profile-empty` using `var(--ink-muted)`.
+
+Check that the app imports before spawning.
+
+## Phase 1: three parallel subagents
+
+| Subagent | Fills only | Body |
+|---|---|---|
+| 1: transaction history | `build_transactions` | `get_recent_expenses`, dates formatted `%d %b %Y` |
+| 2: summary stats | `build_summary_stats` | `get_expense_stats`; top category is the first of `get_category_totals`, else `—` |
+| 3: category breakdown | `build_category_breakdown` | `get_category_totals`, mapping `category` to `name` |
+
+Rules given to each:
+- Use Edit only, replacing its own `STUB-n` line. No Write, rewrite scripts or formatters. Re-read and retry if the file changed.
+- Keep markers and signature. Add no imports. Touch no other section or file, and report shared problems instead of fixing them.
+- No `git checkout/stash/restore/reset`, since the working tree is shared.
+- Any smoke test must set `database.db.DB_PATH` to a temp file before importing `app`.
+
+## Phase 2: integration (main agent)
+Confirm all stubs are gone and nothing outside the sections changed. Then write `tests/test_profile.py`:
+- Add the project root to `sys.path`, and set `database.db.DB_PATH` to a temp file **before** `from app import app`.
+- A fixture gives each test a fresh temp DB (`init_db()` + `seed_db()`).
+- Cases: signed-out redirect; demo totals (₹6,709.00 / 8 / Shopping); own name, email and join month; new user empty state; user isolation (including `?user_id=`); 10-of-12 limit with all-time stats; same-date ordering; date format; category order, ties and sum; blank description shows `—`; deleted user redirects and session is cleared.
+
+## Phase 3: verification (separate subagent, per CLAUDE.md)
+- Run `pytest` and confirm `expense_tracker.db` is unchanged (compare hashes).
+- Confirm `app.py` has no SQL or sample data.
+- Check the spec's definition of done, including empty and populated pages.
+
+## Notes
+- On the 1st of a month all seed rows share one date, so tests must not assume distinct seed dates.
+- Your existing local DB may not show ₹6,709.00; that figure applies to a fresh one. It will not be deleted.
+- Out of scope: expense stubs, date filtering, pagination, and updating the outdated `CLAUDE.md`.
+- Nothing is committed unless you ask.

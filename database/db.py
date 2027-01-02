@@ -24,6 +24,17 @@ SAMPLE_EXPENSES = [
 ]
 
 
+# Fixed SQL text only: the bounds are still passed through ? placeholders.
+DATE_RANGE_SQL = (
+    "AND (? IS NULL OR date >= ?) AND (? IS NULL OR date <= ?) "
+)
+
+
+def date_range_params(date_from, date_to):
+    """Return the values for the placeholders in DATE_RANGE_SQL."""
+    return (date_from, date_from, date_to, date_to)
+
+
 def get_db():
     """Return a new connection; the caller is responsible for closing it."""
     conn = sqlite3.connect(DB_PATH)
@@ -107,41 +118,51 @@ def get_user_by_id(user_id):
         conn.close()
 
 
-def get_expense_stats(user_id):
-    """Return one row with the user's all-time total_spent and transaction_count."""
+def get_expense_stats(user_id, date_from=None, date_to=None):
+    """Return one row with the user's total_spent and transaction_count.
+
+    date_from and date_to are inclusive ISO date strings; None means no bound.
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT TOTAL(amount) AS total_spent, COUNT(*) AS transaction_count "
-            "FROM expenses WHERE user_id = ?",
-            (user_id,),
+            "FROM expenses WHERE user_id = ? " + DATE_RANGE_SQL,
+            (user_id, *date_range_params(date_from, date_to)),
         ).fetchone()
     finally:
         conn.close()
 
 
-def get_category_totals(user_id):
-    """Return (category, amount) rows, largest amount first, then by name."""
+def get_category_totals(user_id, date_from=None, date_to=None):
+    """Return (category, amount) rows, largest amount first, then by name.
+
+    Date bounds work as in get_expense_stats().
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT category, SUM(amount) AS amount FROM expenses "
-            "WHERE user_id = ? GROUP BY category "
-            "ORDER BY amount DESC, category ASC",
-            (user_id,),
+            "WHERE user_id = ? " + DATE_RANGE_SQL +
+            "GROUP BY category ORDER BY amount DESC, category ASC",
+            (user_id, *date_range_params(date_from, date_to)),
         ).fetchall()
     finally:
         conn.close()
 
 
-def get_recent_expenses(user_id, limit=10):
-    """Return the user's newest expenses, at most `limit` rows."""
+def get_recent_expenses(user_id, limit=10, date_from=None, date_to=None):
+    """Return the user's newest expenses, at most `limit` rows.
+
+    Date bounds work as in get_expense_stats().
+    """
     conn = get_db()
     try:
         return conn.execute(
             "SELECT id, date, description, category, amount FROM expenses "
-            "WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT ?",
-            (user_id, limit),
+            "WHERE user_id = ? " + DATE_RANGE_SQL +
+            "ORDER BY date DESC, id DESC LIMIT ?",
+            (user_id, *date_range_params(date_from, date_to), limit),
         ).fetchall()
     finally:
         conn.close()
